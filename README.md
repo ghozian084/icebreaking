@@ -5,13 +5,14 @@ Kumpulan ice breaking interaktif untuk siswa SMP dan SMA. Bisa langsung ditampil
 | Permainan | Jenjang | Butuh |
 |---|---|---|
 | [Tangkap Suku](games/tangkap-suku.html) | SMP | Webcam + internet (atau mouse) |
+| [Grafik Manusia](games/grafik-manusia.html) | SMP & SMA | Webcam + internet (atau tanpa kamera, guru menilai) |
 | [Ini atau Itu?](games/ini-atau-itu.html) | SMP & SMA | Tidak ada, siswa pindah sisi kelas |
 | [Roda Kenalan](games/roda-kenalan.html) | SMP & SMA | Tidak ada |
 
 ## Cara membuka
 
 - **Tanpa kamera:** cukup klik dua kali `index.html`.
-- **Dengan kamera (Tangkap Suku):** browser hanya memberi izin kamera lewat `https` atau `localhost`.
+- **Dengan kamera (Tangkap Suku, Grafik Manusia):** browser hanya memberi izin kamera lewat `https` atau `localhost`.
   Jalankan `python3 -m http.server` di folder ini lalu buka `http://localhost:8000`,
   atau aktifkan GitHub Pages untuk repositori ini.
 

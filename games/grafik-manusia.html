@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grafik Manusia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=STIX+Two+Text:ital,wght@0,600;1,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/base.css">
+<style>
+/* Layout: layar penuh untuk proyektor. Video kamera (dicerminkan) di belakang, kanvas lengan di atasnya.
+   Persamaan besar di tengah atas, kartu grafik di kanan (mode Mudah), panel hasil di kanan saat "Beku!". */
+:root{--f-math:'STIX Two Text','Cambria Math','Times New Roman',serif}
+html,body{height:100%}
+body{overflow:hidden}
+.eq{font-family:var(--f-math);font-weight:600;white-space:nowrap}
+.eq i{font-style:italic}
+.eq sup{font-size:.6em;line-height:0}
+
+#stage{position:fixed;inset:0;background:
+  linear-gradient(var(--line) 1px,transparent 1px) 0 0/48px 48px,
+  linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/48px 48px,
+  radial-gradient(ellipse at 50% 40%,var(--board),var(--board-deep));}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);opacity:.55;display:none}
+#stage.cam #cam{display:block}
+#shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(12,28,24,.75),rgba(12,28,24,.1) 30%,rgba(12,28,24,.1) 75%,rgba(12,28,24,.6))}
+#cv{position:absolute;inset:0}
+.divider{position:absolute;top:0;bottom:0;left:50%;border-left:3px dashed rgba(243,241,231,.35)}
+
+/* HUD */
+.hud{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr) minmax(0,1fr);gap:16px;align-items:start;padding:16px 20px 0;pointer-events:none}
+.score{display:flex;flex-direction:column;gap:2px;min-width:0}
+.score.r{align-items:flex-end;text-align:right}
+.score .lbl{font-size:clamp(12px,1.5vw,18px);letter-spacing:.12em;text-transform:uppercase;color:var(--chalk-dim);font-weight:700}
+.score .num{font-family:var(--f-display);font-weight:800;font-size:clamp(34px,6vw,84px);line-height:1;font-variant-numeric:tabular-nums}
+.score.l .num{color:var(--yellow)}
+.score.r .num{color:var(--sky)}
+.mission{justify-self:center;text-align:center;background:var(--panel);border:2px solid var(--yellow);border-radius:14px;padding:8px 26px 12px;max-width:100%}
+.mission .kick{font-size:clamp(11px,1.3vw,16px);letter-spacing:.14em;text-transform:uppercase;color:var(--yellow);font-weight:700}
+.mission .eq{display:block;font-size:clamp(36px,6vw,84px);line-height:1.15}
+.mission .rule{font-size:clamp(13px,1.4vw,19px);color:var(--chalk-dim)}
+.secs{font-family:var(--f-display);font-weight:800;font-variant-numeric:tabular-nums;color:var(--chalk)}
+.timebar{position:absolute;left:0;right:0;top:0;height:6px;background:rgba(243,241,231,.1)}
+.timebar>span{display:block;height:100%;background:var(--yellow);transform-origin:left;transition:transform .2s linear}
+
+.graph-card{position:absolute;right:20px;top:50%;transform:translateY(-40%);width:min(34vh,30vw);background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:8px 8px 10px;pointer-events:none}
+.graph-card canvas{display:block;width:100%;aspect-ratio:1}
+.graph-card b{display:block;text-align:center;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--chalk-dim)}
+
+.toast{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);max-width:min(900px,calc(100% - 32px));background:var(--panel);border-radius:14px;padding:12px 22px;font-size:clamp(17px,2.2vw,28px);text-align:center;border:2px solid var(--line);transition:opacity .25s;pointer-events:none;text-wrap:balance}
+.ctrls{position:absolute;right:16px;bottom:16px;display:flex;gap:8px}
+.ctrls button{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;cursor:pointer}
+.ctrls button:hover{border-color:var(--chalk-dim)}
+
+/* panel hasil */
+.side{position:absolute;right:16px;top:16px;bottom:16px;width:min(460px,38vw);overflow:auto;display:flex;flex-direction:column;gap:14px;background:var(--board);border:2px solid var(--line);border-radius:18px;padding:clamp(16px,2vw,26px);box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.side.solo{left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);width:min(820px,calc(100% - 32px));max-height:calc(100% - 32px)}
+.side h2 .eq{font-size:clamp(34px,4.4vw,60px)}
+.side.solo .viz{width:min(100%,60vh);margin:0 auto}
+.viz{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.viz figure{margin:0;border:1px solid var(--line);border-radius:12px;padding:6px;background:rgba(12,28,24,.5);min-width:0}
+.viz canvas{display:block;width:100%;aspect-ratio:1}
+.viz figcaption{text-align:center;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--chalk-dim);font-weight:700}
+.verdict{font-size:clamp(17px,1.8vw,22px)}
+.verdict .big{display:block;font-family:var(--f-display);font-weight:800;font-size:clamp(40px,5vw,68px);line-height:1;color:var(--yellow)}
+.verdict .teams{display:flex;gap:24px;flex-wrap:wrap}
+.verdict .teams .r .big{color:var(--sky)}
+.key{padding:12px 16px;border-radius:12px;background:rgba(244,200,74,.1);border:1px solid rgba(244,200,74,.45);font-size:clamp(15px,1.5vw,19px)}
+.key .eq{white-space:normal}
+
+/* lapisan layar */
+.layer{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px 16px;overflow:auto;background:rgba(8,20,17,.8)}
+.layer .card{width:min(980px,100%);max-height:100%;overflow:auto}
+.cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:18px}
+@media (max-width:760px){.cols{grid-template-columns:1fr}}
+.howto{display:flex;flex-direction:column;gap:14px}
+.howto ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:8px}
+.demo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:400px}
+.demo figure{margin:0;border:1px solid var(--line);border-radius:10px;padding:6px;text-align:center;min-width:0}
+.demo canvas{display:block;width:100%;aspect-ratio:1}
+.demo .eq{font-size:20px}
+.status{font-size:15px;color:var(--chalk-dim);min-height:1.4em}
+.status.err{color:var(--bad)}
+.intro{text-align:center}
+.intro .card{display:flex;flex-direction:column;align-items:center;gap:10px}
+.intro .eq{font-size:clamp(64px,12vw,160px);line-height:1.1}
+.intro .hint{font-size:clamp(18px,2.2vw,28px);color:var(--chalk-dim);max-width:36ch;text-wrap:balance}
+.count{font-size:20px;color:var(--chalk-dim)}
+.count .secs{color:var(--yellow);font-size:30px}
+.recap{display:flex;flex-direction:column;gap:6px;margin-top:16px}
+.recap div{display:grid;grid-template-columns:2.4em minmax(0,1fr) auto;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:2px 4px;font-size:clamp(16px,1.6vw,20px)}
+.res .score .num{font-size:clamp(40px,5vw,64px)}
+.recap .n{color:var(--chalk-dim)}
+.recap .eq{font-size:1.2em}
+.recap .v{font-family:var(--f-display);font-weight:800;font-variant-numeric:tabular-nums}
+.res{display:flex;gap:28px;flex-wrap:wrap;margin-top:12px}
+.ask{margin-top:20px;border:2px dashed var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:6px}
+.ask p{font-size:clamp(17px,1.8vw,22px)}
+@media (max-width:640px){.side{left:16px;width:auto;top:auto;max-height:60%}.graph-card{display:none}.hud{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mission{grid-column:1/-1;grid-row:2}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="cam" playsinline muted></video>
+  <div id="shade"></div>
+  <canvas id="cv"></canvas>
+  <div class="divider" id="divider" hidden></div>
+  <div class="timebar" id="timebarWrap" hidden><span id="timebar"></span></div>
+
+  <div class="hud" id="hud" hidden>
+    <div class="score l" id="scoreLWrap"><span class="lbl" id="lblL">Total skor</span><span class="num" id="scoreL">0</span></div>
+    <div class="mission">
+      <div class="kick" id="mKick">Soal 1 dari 6</div>
+      <span class="eq" id="mEq"></span>
+      <div class="rule">Bentuk grafiknya dengan lengan · <span class="secs" id="mSecs">10</span> dtk</div>
+    </div>
+    <div class="score r" id="scoreRWrap"><span class="lbl">Tim Kanan</span><span class="num" id="scoreR">0</span></div>
+  </div>
+
+  <div class="graph-card" id="graphCard" hidden><b>Grafiknya</b><canvas id="gPlay"></canvas></div>
+  <div class="toast" id="toast" style="opacity:0"></div>
+
+  <div class="ctrls" id="ctrls" hidden>
+    <button id="btnPause" type="button">Jeda <kbd>Spasi</kbd></button>
+    <button id="btnFreeze" type="button">Beku sekarang <kbd>Enter</kbd></button>
+    <button id="btnQuit" type="button">Selesai</button>
+  </div>
+
+  <!-- PANEL HASIL (setelah "Beku!") -->
+  <section class="side" id="reveal" hidden aria-live="polite">
+    <div class="eyebrow" id="rvKick">Soal 1 dari 6 · hasil</div>
+    <h2><span class="eq" id="rvEq"></span></h2>
+    <div class="viz">
+      <figure><canvas id="gReveal"></canvas><figcaption>Grafiknya</figcaption></figure>
+      <figure><canvas id="sReveal"></canvas><figcaption>Pose yang pas</figcaption></figure>
+    </div>
+    <div class="verdict" id="rvVerdict"></div>
+    <div class="key" id="rvKey"></div>
+    <div class="btns">
+      <button class="btn" type="button" id="btnNext">Soal berikutnya</button>
+      <button class="btn ghost" type="button" id="btnRetry">Ulangi soal ini <kbd>R</kbd></button>
+    </div>
+  </section>
+
+  <!-- MENU -->
+  <div class="layer" id="menu">
+    <div class="card">
+      <div class="eyebrow"><a href="../index.html" style="color:var(--yellow)">← Semua ice breaking</a> · Ice breaking fungsi &amp; grafik · SMP &amp; SMA</div>
+      <h1>Grafik <span>Manusia</span></h1>
+      <div class="cols">
+        <div class="howto">
+          <p class="lead">Sebuah persamaan muncul di layar. Sebelum waktu habis, siswa membentuk grafiknya dengan kedua lengan. Saat "Beku!", kamera menilai seberapa mirip bentuk lengan dengan grafiknya.</p>
+          <div class="demo" aria-label="Contoh pose">
+            <figure><canvas data-stick="x2"></canvas><span class="eq"><i>y</i> = <i>x</i><sup>2</sup></span></figure>
+            <figure><canvas data-stick="x"></canvas><span class="eq"><i>y</i> = <i>x</i></span></figure>
+            <figure><canvas data-stick="abs-"></canvas><span class="eq"><i>y</i> = −|<i>x</i>|</span></figure>
+          </div>
+          <ol>
+            <li>Satu sampai empat siswa berdiri 2–3 meter dari kamera sampai bahu, siku, dan pergelangan tangan terlihat.</li>
+            <li>Bahu adalah titik (0, 0). Lengan kiri menggambar grafik untuk <i>x</i> negatif, lengan kanan untuk <i>x</i> positif.</li>
+            <li>Layar seperti cermin: bentuk grafiknya seperti yang terlihat di layar, bukan dari sudut pandangmu sendiri.</li>
+            <li>Yang dinilai hanya arah lengan atas dan lengan bawah, bukan tinggi badan atau posisi berdiri.</li>
+          </ol>
+          <p class="kbd"><kbd>Enter</kbd> lanjut / beku sekarang · <kbd>Spasi</kbd> jeda · <kbd>R</kbd> ulangi soal · <kbd>Esc</kbd> ke menu</p>
+        </div>
+        <form class="settings" id="setForm">
+          <fieldset class="field"><legend>Jenis fungsi</legend>
+            <div class="checks">
+              <label><input type="checkbox" name="set" value="lin" checked> Linear &amp; konstan (SMP)</label>
+              <label><input type="checkbox" name="set" value="kuad" checked> Kuadrat (SMP &amp; SMA)</label>
+              <label><input type="checkbox" name="set" value="abs" checked> Nilai mutlak (SMA)</label>
+              <label><input type="checkbox" name="set" value="kub"> Kubik (SMA)</label>
+              <label><input type="checkbox" name="set" value="trig"> Sinus &amp; kosinus (SMA)</label>
+            </div>
+          </fieldset>
+          <fieldset class="field"><legend>Tingkat</legend>
+            <div class="seg">
+              <input type="radio" name="lvl" id="l0" value="easy" checked><label for="l0">Mudah: grafik &amp; skor terlihat</label>
+              <input type="radio" name="lvl" id="l1" value="hard"><label for="l1">Tantangan: hanya persamaan</label>
+            </div>
+          </fieldset>
+          <fieldset class="field"><legend>Mode</legend>
+            <div class="seg">
+              <input type="radio" name="teams" id="t1" value="1" checked><label for="t1">1 kelompok</label>
+              <input type="radio" name="teams" id="t2" value="2"><label for="t2">2 tim (kiri vs kanan)</label>
+            </div>
+          </fieldset>
+          <fieldset class="field"><legend>Jumlah soal · waktu tiap soal</legend>
+            <div class="seg">
+              <input type="radio" name="num" id="n4" value="4"><label for="n4">4 soal</label>
+              <input type="radio" name="num" id="n6" value="6" checked><label for="n6">6 soal</label>
+              <input type="radio" name="num" id="n8" value="8"><label for="n8">8 soal</label>
+            </div>
+            <div class="seg">
+              <input type="radio" name="dur" id="d6" value="6"><label for="d6">6 dtk</label>
+              <input type="radio" name="dur" id="d10" value="10" checked><label for="d10">10 dtk</label>
+              <input type="radio" name="dur" id="d15" value="15"><label for="d15">15 dtk</label>
+            </div>
+          </fieldset>
+          <div class="checks"><label><input type="checkbox" id="snd" checked> Suara</label></div>
+          <div class="btns">
+            <button class="btn" type="button" id="btnCam">Mulai dengan kamera</button>
+            <button class="btn ghost" type="button" id="btnNoCam">Tanpa kamera (guru menilai)</button>
+          </div>
+          <div class="status" id="status" role="status"></div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- INTRO SOAL -->
+  <div class="layer intro" id="intro" hidden>
+    <div class="card">
+      <div class="eyebrow" id="iKick">Soal 1 dari 6</div>
+      <span class="eq" id="iEq"></span>
+      <p class="hint" id="iHint"></p>
+      <p class="count">Mulai dalam <span class="secs" id="iCount">3</span> · <kbd>Enter</kbd> langsung mulai</p>
+    </div>
+  </div>
+
+  <!-- AKHIR -->
+  <div class="layer" id="final" hidden>
+    <div class="card">
+      <div class="eyebrow">Permainan selesai</div>
+      <h2 id="fTitle">Kerja bagus!</h2>
+      <div class="res" id="fRes"></div>
+      <div class="recap" id="fList"></div>
+      <div class="ask">
+        <div class="eyebrow">Pertanyaan pembuka pelajaran</div>
+        <p id="fAsk"></p>
+      </div>
+      <div class="btns" style="margin-top:20px">
+        <button class="btn" type="button" id="btnAgain">Main lagi</button>
+        <button class="btn ghost" type="button" id="btnMenu">Ke menu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+const $ = s => document.querySelector(s);
+const stage = $('#stage'), cv = $('#cv'), ctx = cv.getContext('2d'), video = $('#cam');
+const C = { chalk:'#f3f1e7', dim:'#a9b8ae', yellow:'#f4c84a', sky:'#7cc8ff', good:'#5fd394', bad:'#ff7b6b', ink:'#0c1c18', line:'rgba(243,241,231,.16)' };
+const PI = Math.PI;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, k) => a + k * (b - a);
+
+let W = 0, H = 0, DPR = 1;
+function resize(){
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  redrawPanels();
+}
+
+/* ---------- daftar fungsi ----------
+   Tiap fungsi digambar pada −a ≤ x ≤ a dengan skala x dan y yang sama. Rentang itu dibagi empat:
+   lengan bawah kiri, lengan atas kiri, lengan atas kanan, lengan bawah kanan. Arah tiap ruas lengan
+   yang dinilai = kemiringan tali busur grafik pada bagian itu. */
+const FN = [
+  { id:'x', set:'lin', eq:'<i>y</i> = <i>x</i>', f:x => x, a:2,
+    key:'Garis lurus melalui (0, 0) dengan gradien 1: naik ke kanan, miring 45°. Kedua lengan lurus membentuk satu garis.' },
+  { id:'-x', set:'lin', eq:'<i>y</i> = −<i>x</i>', f:x => -x, a:2,
+    key:'Gradien −1 membuat garis turun ke kanan. Grafiknya adalah cerminan <span class="eq"><i>y</i> = <i>x</i></span>.' },
+  { id:'2x', set:'lin', eq:'<i>y</i> = 2<i>x</i>', f:x => 2 * x, a:2,
+    key:'Gradien 2: tiap <i>x</i> naik 1, <i>y</i> naik 2. Garisnya lebih curam daripada <span class="eq"><i>y</i> = <i>x</i></span>, jadi lengan lebih tegak.' },
+  { id:'x/2', set:'lin', eq:'<i>y</i> = ½<i>x</i>', f:x => x / 2, a:2,
+    key:'Gradien ½: tiap <i>x</i> naik 2, <i>y</i> baru naik 1. Garisnya lebih landai daripada <span class="eq"><i>y</i> = <i>x</i></span>.' },
+  { id:'3', set:'lin', eq:'<i>y</i> = 3', f:() => 3, a:2,
+    key:'Fungsi konstan: berapa pun <i>x</i>-nya, <i>y</i> selalu 3. Grafiknya garis mendatar, jadi lengan lurus ke samping.' },
+  { id:'x2', set:'kuad', eq:'<i>y</i> = <i>x</i><sup>2</sup>', f:x => x * x, a:2,
+    key:'Parabola terbuka ke atas dengan titik puncak (0, 0). Makin jauh dari 0 makin curam, jadi lengan bawah lebih tegak daripada lengan atas.' },
+  { id:'-x2', set:'kuad', eq:'<i>y</i> = −<i>x</i><sup>2</sup>', f:x => -x * x, a:2,
+    key:'Koefisien <i>x</i><sup>2</sup> negatif membuat parabola terbuka ke bawah. Titik puncak (0, 0) menjadi titik tertinggi.' },
+  { id:'abs', set:'abs', eq:'<i>y</i> = |<i>x</i>|', f:x => Math.abs(x), a:2,
+    key:'Nilai mutlak tidak pernah negatif. Grafiknya huruf V dengan titik sudut (0, 0): dua garis lurus, bukan lengkung seperti parabola.' },
+  { id:'abs-', set:'abs', eq:'<i>y</i> = −|<i>x</i>|', f:x => -Math.abs(x), a:2,
+    key:'Tanda minus membalik V menjadi Λ. Titik sudut (0, 0) sekarang menjadi titik tertinggi.' },
+  { id:'x3', set:'kub', eq:'<i>y</i> = <i>x</i><sup>3</sup>', f:x => x * x * x, a:1.5,
+    key:'Fungsi kubik: turun jauh di kiri, hampir datar di sekitar (0, 0), lalu naik tajam di kanan. Lengan kiri ke bawah, lengan kanan ke atas.' },
+  { id:'-x3', set:'kub', eq:'<i>y</i> = −<i>x</i><sup>3</sup>', f:x => -x * x * x, a:1.5,
+    key:'Kebalikan <span class="eq"><i>y</i> = <i>x</i><sup>3</sup></span>: tinggi di kiri, rendah di kanan, hampir datar di sekitar (0, 0).' },
+  { id:'sin', set:'trig', eq:'<i>y</i> = sin <i>x</i>', f:x => Math.sin(x), a:PI,
+    key:'Pada −π ≤ <i>x</i> ≤ π: turun ke −1, naik melewati (0, 0) sampai 1, lalu turun lagi. Siku kiri di bawah, siku kanan di atas, seperti gelombang.' },
+  { id:'cos', set:'trig', eq:'<i>y</i> = cos <i>x</i>', f:x => Math.cos(x), a:PI,
+    key:'Pada −π ≤ <i>x</i> ≤ π grafik kosinus berbentuk bukit dengan puncak (0, 1). Bentuknya mirip <span class="eq"><i>y</i> = −<i>x</i><sup>2</sup></span>, tetapi lebih landai.' },
+];
+for (const fn of FN){
+  fn.ang = [0, 1, 2, 3].map(i => {
+    const x0 = -fn.a + i * fn.a / 2, x1 = x0 + fn.a / 2;
+    return Math.atan2(fn.f(x1) - fn.f(x0), x1 - x0) * 180 / PI;
+  });
+}
+const byId = id => FN.find(f => f.id === id);
+
+/* ---------- menggambar grafik & pose ideal ---------- */
+function prep(cnv){
+  const w = cnv.clientWidth, h = cnv.clientHeight;
+  if (!w || !h) return null;
+  cnv.width = Math.round(w * DPR); cnv.height = Math.round(h * DPR);
+  const g = cnv.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  return { g, w, h };
+}
+function drawGraph(cnv, fn){
+  const P = prep(cnv); if (!P) return;
+  const { g, w, h } = P, N = 160, ys = [];
+  for (let i = 0; i <= N; i++) ys.push(fn.f(-fn.a + 2 * fn.a * i / N));
+  const y0 = Math.min(0, ...ys), y1 = Math.max(0, ...ys), pad = 14;
+  const s = Math.min((w - pad * 2) / (2 * fn.a * 1.12), (h - pad * 2) / ((y1 - y0) * 1.12 || 1));
+  const cy = (y0 + y1) / 2, X = x => w / 2 + x * s, Y = y => h / 2 - (y - cy) * s;
+  // kisi satuan
+  g.strokeStyle = C.line; g.lineWidth = 1;
+  const xr = w / 2 / s, yLo = cy - h / 2 / s, yHi = cy + h / 2 / s;
+  if (s > 9){
+    for (let k = Math.ceil(-xr); k <= xr; k++){ g.beginPath(); g.moveTo(X(k), 0); g.lineTo(X(k), h); g.stroke(); }
+    for (let k = Math.ceil(yLo); k <= yHi; k++){ g.beginPath(); g.moveTo(0, Y(k)); g.lineTo(w, Y(k)); g.stroke(); }
+  }
+  // sumbu
+  g.strokeStyle = C.dim; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(0, Y(0)); g.lineTo(w, Y(0)); g.moveTo(X(0), 0); g.lineTo(X(0), h); g.stroke();
+  g.fillStyle = C.dim; g.font = `italic 600 ${Math.max(12, w * .07)}px 'STIX Two Text',serif`;
+  g.fillText('x', w - pad - 4, Y(0) - 6); g.fillText('y', X(0) + 6, pad + 6);
+  if (fn.a === PI){
+    g.font = `600 ${Math.max(11, w * .055)}px 'STIX Two Text',serif`; g.textAlign = 'center';
+    for (const [x, t] of [[-PI, '−π'], [PI, 'π']]){ g.beginPath(); g.moveTo(X(x), Y(0) - 4); g.lineTo(X(x), Y(0) + 4); g.stroke(); g.fillText(t, X(x), Y(0) + 18); }
+    g.textAlign = 'start';
+  }
+  // kurva
+  g.strokeStyle = C.yellow; g.lineWidth = Math.max(3, w * .02); g.lineJoin = g.lineCap = 'round';
+  g.beginPath();
+  ys.forEach((y, i) => { const x = -fn.a + 2 * fn.a * i / N; i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)); });
+  g.stroke();
+}
+/* Titik-titik lengan ideal (koordinat layar) dari bahu kiri/kanan dan panjang ruas lengan. */
+function idealArms(fn, sl, sr, up, fo){
+  const d = a => ({ x: Math.cos(a * PI / 180), y: -Math.sin(a * PI / 180) });
+  const [t0, t1, t2, t3] = fn.ang.map(d);
+  const el = { x: sl.x - t1.x * up, y: sl.y - t1.y * up }, wl = { x: el.x - t0.x * fo, y: el.y - t0.y * fo };
+  const er = { x: sr.x + t2.x * up, y: sr.y + t2.y * up }, wr = { x: er.x + t3.x * fo, y: er.y + t3.y * fo };
+  return { sl, sr, el, er, wl, wr };
+}
+function drawStick(cnv, fn){
+  const P = prep(cnv); if (!P) return;
+  const { g, w, h } = P, cx = w / 2, sy = h * .44, hs = w * .11, up = w * .17, fo = w * .16;
+  g.lineCap = g.lineJoin = 'round';
+  g.strokeStyle = C.chalk; g.lineWidth = Math.max(3, w * .025);
+  g.beginPath(); g.arc(cx, sy - w * .13, w * .07, 0, PI * 2); g.stroke();
+  g.beginPath(); g.moveTo(cx, sy); g.lineTo(cx, sy + h * .26);
+  g.moveTo(cx, sy + h * .26); g.lineTo(cx - w * .08, sy + h * .5); g.moveTo(cx, sy + h * .26); g.lineTo(cx + w * .08, sy + h * .5);
+  g.moveTo(cx - hs, sy); g.lineTo(cx + hs, sy); g.stroke();
+  const A = idealArms(fn, { x: cx - hs, y: sy }, { x: cx + hs, y: sy }, up, fo);
+  g.strokeStyle = C.yellow; g.lineWidth = Math.max(4, w * .04);
+  g.beginPath(); g.moveTo(A.wl.x, A.wl.y); g.lineTo(A.el.x, A.el.y); g.lineTo(A.sl.x, A.sl.y);
+  g.moveTo(A.sr.x, A.sr.y); g.lineTo(A.er.x, A.er.y); g.lineTo(A.wr.x, A.wr.y); g.stroke();
+  g.fillStyle = C.yellow;
+  for (const p of [A.el, A.er, A.wl, A.wr]){ g.beginPath(); g.arc(p.x, p.y, w * .028, 0, PI * 2); g.fill(); }
+}
+function redrawPanels(){
+  document.querySelectorAll('canvas[data-stick]').forEach(c => drawStick(c, byId(c.dataset.stick)));
+  if (!G.fn) return;
+  if (!$('#graphCard').hidden) drawGraph($('#gPlay'), G.fn);
+  if (!$('#reveal').hidden){ drawGraph($('#gReveal'), G.fn); drawStick($('#sReveal'), G.fn); }
+}
+
+/* ---------- penilaian ---------- */
+const angOf = (a, b) => Math.atan2(-(b.y - a.y), b.x - a.x) * 180 / PI;
+const adiff = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+/* Arah tiap ruas dibaca dari kiri ke kanan layar, sama seperti grafik digambar. Selisih ≤ 12° = sempurna, ≥ 60° = 0. */
+function judge(p, fn){
+  const m = [angOf(p.wl, p.el), angOf(p.el, p.sl), angOf(p.sr, p.er), angOf(p.er, p.wr)];
+  const segs = m.map((v, i) => clamp(1 - (adiff(v, fn.ang[i]) - 12) / 48, 0, 1));
+  return { segs, total: segs.reduce((a, b) => a + b, 0) / 4 * 100 };
+}
+
+/* ---------- suara ---------- */
+let AC = null, soundOn = true;
+function beep(f, d = .12, type = 'sine', g = .15, slide = 0){
+  if (!soundOn) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), v = AC.createGain(), t = AC.currentTime;
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, t + d);
+    v.gain.setValueAtTime(g, t); v.gain.exponentialRampToValueAtTime(.001, t + d);
+    o.connect(v).connect(AC.destination); o.start(t); o.stop(t + d);
+  } catch (e) {}
+}
+const sTick = () => beep(520, .08, 'triangle', .12);
+const sFreeze = () => { beep(880, .1, 'square', .08); setTimeout(() => beep(1320, .25, 'triangle', .12), 90); };
+
+/* ---------- state ---------- */
+const G = {
+  state: 'menu', input: 'none', teams: 1, dur: 10, num: 6, level: 'easy', sets: [],
+  list: [], i: 0, fn: null, t: 0, introT: 0, paused: false,
+  scores: [0, 0], last: [0, 0], results: [], snap: [], flash: 0, noBody: 0
+};
+const show = (sel, on) => { $(sel).hidden = !on; };
+function setLayer(name){
+  ['menu', 'intro', 'final'].forEach(id => show('#' + id, id === name));
+  const inGame = name === 'play' || name === 'intro' || name === 'reveal';
+  show('#hud', inGame && !(name === 'reveal' && G.input !== 'cam')); show('#timebarWrap', inGame && name !== 'reveal');
+  show('#ctrls', name === 'play');
+  show('#divider', inGame && G.teams === 2 && G.input === 'cam');
+  show('#reveal', name === 'reveal');
+  show('#graphCard', name === 'play' && G.level === 'easy');
+  $('#reveal').classList.toggle('solo', G.input !== 'cam');
+  // lepas fokus dari tombol yang baru diklik, agar Enter tidak memicu tombol itu sekaligus pintasan keyboard
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  hideToast();
+  redrawPanels();
+}
+
+/* ---------- kamera & deteksi pose ---------- */
+let pose = null, lastVT = -1, people = [], nextId = 1;
+async function startCamera(){
+  const st = $('#status');
+  st.className = 'status'; st.textContent = 'Membuka kamera…';
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Browser ini tidak mendukung akses kamera. Gunakan Chrome atau Edge terbaru.');
+  if (video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
+  const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 }, facingMode: 'user' }, audio: false });
+  video.srcObject = stream; await video.play();
+  if (!pose){
+    st.textContent = 'Memuat pendeteksi gerak tubuh (sekali saja, butuh internet)…';
+    const V = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
+    const vision = await V.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    const opts = d => ({
+      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: d },
+      runningMode: 'VIDEO', numPoses: 4, minPoseDetectionConfidence: .5, minTrackingConfidence: .5
+    });
+    try { pose = await V.PoseLandmarker.createFromOptions(vision, opts('GPU')); }
+    catch (e) { pose = await V.PoseLandmarker.createFromOptions(vision, opts('CPU')); }
+  }
+  st.textContent = '';
+}
+function toScreen(lm){
+  const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
+  const s = Math.max(W / vw, H / vh), ox = (W - vw * s) / 2, oy = (H - vh * s) / 2;
+  return { x: W - (ox + lm.x * vw * s), y: oy + lm.y * vh * s };
+}
+function detect(now){
+  if (!pose || video.paused || video.readyState < 2 || video.currentTime === lastVT) return;
+  lastVT = video.currentTime;
+  let res;
+  try { res = pose.detectForVideo(video, now); } catch (e) { return; }
+  feed(res.landmarks || [], now);
+}
+/* Landmark pose: 0 hidung, 11/12 bahu, 13/14 siku, 15/16 pergelangan. "Kiri" = sisi kiri layar. */
+const JOINTS = ['sl', 'sr', 'el', 'er', 'wl', 'wr', 'head'];
+function feed(list, now = performance.now()){
+  const found = [];
+  for (const lms of list){
+    if ([11, 12, 13, 14, 15, 16].some(i => !lms[i] || (lms[i].visibility ?? 1) < .5)) continue;
+    const S = i => toScreen(lms[i]);
+    const [L, R] = S(11).x < S(12).x ? [0, 1] : [1, 0];
+    const sh = [S(11), S(12)], el = [S(13), S(14)], wr = [S(15), S(16)];
+    found.push({ sl: sh[L], sr: sh[R], el: el[L], er: el[R], wl: wr[L], wr: wr[R], head: lms[0] ? S(0) : null });
+  }
+  // cocokkan dengan orang di frame sebelumnya lewat titik tengah bahu, lalu haluskan posisinya
+  const mid = p => ({ x: (p.sl.x + p.sr.x) / 2, y: (p.sl.y + p.sr.y) / 2 });
+  const pairs = [];
+  found.forEach((f, i) => people.forEach((p, j) => {
+    const a = mid(f), b = mid(p), d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (d < W * .15) pairs.push([d, i, j]);
+  }));
+  pairs.sort((a, b) => a[0] - b[0]);
+  const usedF = new Set(), usedP = new Set();
+  for (const [, i, j] of pairs){
+    if (usedF.has(i) || usedP.has(j)) continue;
+    usedF.add(i); usedP.add(j);
+    const p = people[j], f = found[i];
+    for (const k of JOINTS) if (f[k]) p[k] = p[k] ? { x: lerp(p[k].x, f[k].x, .6), y: lerp(p[k].y, f[k].y, .6) } : f[k];
+    p.t = now;
+  }
+  found.forEach((f, i) => { if (!usedF.has(i)) people.push({ ...f, id: nextId++, t: now, score: null, segs: [0, 0, 0, 0] }); });
+  people = people.filter(p => now - p.t < 400);
+}
+// pengait untuk pengujian otomatis tanpa kamera (memberi landmark buatan)
+window.__grafik = { feed, state: () => G, start: () => { readSettings(); G.input = 'cam'; newGame(); } };
+
+/* ---------- alur permainan ---------- */
+function readSettings(){
+  const f = $('#setForm');
+  G.teams = +f.teams.value; G.dur = +f.dur.value; G.num = +f.num.value; G.level = f.lvl.value;
+  G.sets = [...f.querySelectorAll('input[name=set]:checked')].map(x => x.value);
+  if (!G.sets.length) G.sets = ['lin'];
+  soundOn = $('#snd').checked;
+}
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function newGame(){
+  const pool = FN.filter(f => G.sets.includes(f.set));
+  G.list = [];
+  while (G.list.length < G.num){
+    for (const f of shuffle([...pool])){
+      if (G.list.length >= G.num) break;
+      if (G.list[G.list.length - 1] !== f) G.list.push(f);
+    }
+  }
+  G.i = 0; G.scores = [0, 0]; G.results = [];
+  $('#lblL').textContent = G.teams === 2 ? 'Tim Kiri' : 'Total skor';
+  $('#scoreLWrap').style.visibility = G.input === 'cam' ? 'visible' : 'hidden';
+  $('#scoreRWrap').style.visibility = G.input === 'cam' && G.teams === 2 ? 'visible' : 'hidden';
+  stage.classList.toggle('cam', G.input === 'cam');
+  updScores();
+  startIntro();
+}
+function startIntro(){
+  G.fn = G.list[G.i]; G.state = 'intro'; G.introT = 3; G.paused = false; G.snap = [];
+  if (G.input === 'cam' && video.paused && video.srcObject) video.play();
+  const kick = `Soal ${G.i + 1} dari ${G.list.length}`;
+  $('#iKick').textContent = kick; $('#mKick').textContent = kick;
+  $('#iEq').innerHTML = $('#mEq').innerHTML = G.fn.eq;
+  $('#iHint').textContent = G.level === 'easy'
+    ? 'Grafiknya terlihat di layar. Bentuk dengan kedua lengan, bahu sebagai titik (0, 0).'
+    : 'Grafiknya disembunyikan. Ingat-ingat bentuknya, lalu bentuk dengan kedua lengan!';
+  $('#mSecs').textContent = G.dur;
+  $('#timebar').style.transform = 'scaleX(1)';
+  setLayer('intro');
+}
+function startPlay(){
+  G.state = 'play'; G.t = G.dur; G.noBody = 0;
+  setLayer('play');
+}
+function freeze(){
+  if (G.state !== 'play') return;
+  G.state = 'reveal'; G.paused = false; G.flash = 1.1;
+  sFreeze();
+  const cam = G.input === 'cam';
+  if (cam) video.pause();
+  // nilai akhir tiap orang = skor halus saat beku
+  G.snap = people.filter(p => p.score != null).map(p => ({ ...p, score: Math.round(p.score) }));
+  const side = p => G.teams === 2 && (p.sl.x + p.sr.x) / 2 >= W / 2 ? 1 : 0;
+  const best = [0, 0];
+  for (const p of G.snap) best[side(p)] = Math.max(best[side(p)], p.score);
+  for (const t of [0, 1]){ const top = G.snap.filter(p => side(p) === t && p.score === best[t] && p.score > 0)[0]; if (top) top.best = true; }
+  G.last = cam ? best : [0, 0];
+  G.scores[0] += G.last[0]; G.scores[1] += G.last[1];
+  G.results[G.i] = { fn: G.fn, best: G.last, n: G.snap.length };
+  updScores();
+
+  $('#rvKick').textContent = `Soal ${G.i + 1} dari ${G.list.length} · hasil`;
+  $('#rvEq').innerHTML = G.fn.eq;
+  $('#rvKey').innerHTML = G.fn.key;
+  const v = $('#rvVerdict');
+  const word = s => s >= 85 ? 'Persis grafiknya!' : s >= 65 ? 'Sudah mirip.' : s >= 40 ? 'Hampir, coba cek lengan yang merah.' : 'Belum mirip. Bandingkan dengan pose yang pas.';
+  if (!cam) v.innerHTML = 'Pose siapa yang paling mirip? Minta dia menjelaskan: kenapa lengannya dibentuk seperti itu?';
+  else if (!G.snap.length) v.innerHTML = 'Tidak ada lengan yang terbaca kamera. Pastikan bahu, siku, dan pergelangan tangan terlihat, lalu tekan <kbd>R</kbd> untuk mengulang.';
+  else if (G.teams === 2) v.innerHTML = `<div class="teams"><div><span class="big">${best[0]}%</span>Tim Kiri</div><div class="r"><span class="big">${best[1]}%</span>Tim Kanan</div></div>`;
+  else v.innerHTML = `<span class="big">${best[0]}%</span>Paling mirip dari ${G.snap.length} orang. ${word(best[0])}`;
+  $('#btnNext').textContent = G.i === G.list.length - 1 ? 'Lihat hasil akhir' : 'Soal berikutnya';
+  setLayer('reveal');
+}
+function retry(){
+  if (G.state !== 'reveal') return;
+  G.scores[0] -= G.last[0]; G.scores[1] -= G.last[1]; G.last = [0, 0];
+  G.results[G.i] = undefined;
+  updScores(); startIntro();
+}
+function next(){
+  if (G.state !== 'reveal') return;
+  if (G.i < G.list.length - 1){ G.i++; startIntro(); } else finish();
+}
+function finish(){
+  G.state = 'final';
+  if (G.input === 'cam' && video.srcObject && video.paused) video.play();
+  const cam = G.input === 'cam', [a, b] = G.scores, done = G.results.filter(Boolean);
+  $('#fTitle').textContent = cam && G.teams === 2 ? (a === b ? 'Seri!' : a > b ? 'Tim Kiri menang!' : 'Tim Kanan menang!') : 'Kerja bagus!';
+  const sc = (lbl, v, cls) => `<div class="score ${cls}"><span class="lbl">${lbl}</span><span class="num">${v}</span></div>`;
+  $('#fRes').innerHTML = !cam ? '' : G.teams === 2 ? sc('Tim Kiri', a, 'l') + sc('Tim Kanan', b, 'r')
+    : sc('Total skor', a, 'l') + sc('Rata-rata kemiripan', (done.length ? Math.round(a / done.length) : 0) + '%', 'l');
+  $('#fList').innerHTML = done.map((r, i) => `<div><span class="n">${i + 1}.</span><span class="eq">${r.fn.eq}</span><span class="v">${
+    !cam ? '' : G.teams === 2 ? `${r.best[0]}% · ${r.best[1]}%` : r.best[0] + '%'}</span></div>`).join('');
+  const ids = new Set(done.map(r => r.fn.id)), asks = [];
+  if (ids.has('x2') && ids.has('-x2')) asks.push('Apa yang berubah dari <span class="eq"><i>y</i> = <i>x</i><sup>2</sup></span> ke <span class="eq"><i>y</i> = −<i>x</i><sup>2</sup></span>? Apa peran tanda minus?');
+  if (ids.has('x') && (ids.has('2x') || ids.has('x/2'))) asks.push('Bagaimana gradien mengubah posisi lengan? Bandingkan <span class="eq"><i>y</i> = <i>x</i></span>, <span class="eq"><i>y</i> = 2<i>x</i></span>, dan <span class="eq"><i>y</i> = ½<i>x</i></span>.');
+  if (ids.has('abs') && ids.has('x2')) asks.push('Pose <span class="eq"><i>y</i> = |<i>x</i>|</span> dan <span class="eq"><i>y</i> = <i>x</i><sup>2</sup></span> mirip. Apa bedanya pada grafik?');
+  asks.push('Grafik mana yang paling sulit dibentuk dengan lengan? Kenapa?');
+  $('#fAsk').innerHTML = asks[0];
+  setLayer('final');
+}
+function toMenu(){
+  G.state = 'menu'; G.fn = null; G.snap = [];
+  if (video.srcObject && video.paused) video.play();
+  setLayer('menu');
+}
+function togglePause(){
+  if (G.state !== 'play') return;
+  G.paused = !G.paused;
+  $('#btnPause').innerHTML = G.paused ? 'Lanjut <kbd>Spasi</kbd>' : 'Jeda <kbd>Spasi</kbd>';
+  if (G.paused) toast('Dijeda. Tekan Spasi untuk lanjut.'); else hideToast();
+}
+function updScores(){ $('#scoreL').textContent = G.scores[0]; $('#scoreR').textContent = G.scores[1]; }
+function toast(msg){ const el = $('#toast'); el.innerHTML = msg; el.style.opacity = 1; }
+function hideToast(){ $('#toast').style.opacity = 0; }
+
+/* ---------- pembaruan tiap frame ---------- */
+function update(dt){
+  if (G.flash > 0) G.flash -= dt;
+  if (G.paused) return;
+  if (G.state === 'intro'){
+    G.introT -= dt;
+    $('#iCount').textContent = Math.max(1, Math.ceil(G.introT));
+    if (G.introT <= 0) startPlay();
+    return;
+  }
+  if (G.state !== 'play') return;
+  const before = Math.ceil(G.t);
+  G.t -= dt;
+  const secs = Math.max(0, Math.ceil(G.t));
+  if (secs !== before && secs > 0 && secs <= 3) sTick();
+  $('#mSecs').textContent = secs;
+  $('#timebar').style.transform = `scaleX(${Math.max(0, G.t / G.dur)})`;
+  if (G.input === 'cam'){
+    for (const p of people){
+      const r = judge(p, G.fn);
+      p.segs = r.segs; p.score = p.score == null ? r.total : lerp(p.score, r.total, Math.min(1, dt * 6));
+    }
+    G.noBody = people.length ? 0 : G.noBody + dt;
+    if (G.noBody > 1.5) toast('Belum ada lengan yang terbaca. Mundur sampai bahu, siku, dan pergelangan tangan terlihat kamera.');
+    else hideToast();
+  }
+  if (G.t <= 0) freeze();
+}
+
+/* ---------- gambar ---------- */
+const segCol = s => s >= .75 ? C.good : s >= .4 ? C.yellow : C.bad;
+function drawPerson(p, feedback, label){
+  const sw = Math.hypot(p.sr.x - p.sl.x, p.sr.y - p.sl.y), lw = clamp(sw * .14, 8, 26);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(243,241,231,.7)'; ctx.lineWidth = lw * .6;
+  ctx.beginPath(); ctx.moveTo(p.sl.x, p.sl.y); ctx.lineTo(p.sr.x, p.sr.y); ctx.stroke();
+  const segs = [[p.wl, p.el], [p.el, p.sl], [p.sr, p.er], [p.er, p.wr]];
+  segs.forEach(([a, b], i) => {
+    ctx.strokeStyle = feedback ? segCol(p.segs[i]) : C.chalk; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  });
+  ctx.fillStyle = C.ink;
+  for (const q of [p.sl, p.sr, p.el, p.er, p.wl, p.wr]){
+    ctx.beginPath(); ctx.arc(q.x, q.y, lw * .32, 0, PI * 2); ctx.fill();
+  }
+  if (!label || p.score == null) return;
+  const x = (p.sl.x + p.sr.x) / 2, top = p.head ? p.head.y - sw * .75 : (p.sl.y + p.sr.y) / 2 - sw * 1.4;
+  const txt = (p.best ? '★ ' : '') + Math.round(p.score) + '%', fs = clamp(sw * .38, 22, 64);
+  ctx.font = `800 ${fs}px 'Bricolage Grotesque',system-ui,sans-serif`;
+  const tw = ctx.measureText(txt).width, ph = fs * 1.3, y = Math.max(ph / 2 + 4, top);
+  ctx.fillStyle = 'rgba(12,28,24,.88)';
+  ctx.beginPath(); ctx.roundRect(x - tw / 2 - 14, y - ph / 2, tw + 28, ph, ph / 2); ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = p.best ? C.yellow : C.line; ctx.stroke();
+  ctx.fillStyle = segCol(p.score / 100); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(txt, x, y + fs * .04); ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+}
+function drawGhost(p){
+  const len = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const up = (len(p.sl, p.el) + len(p.sr, p.er)) / 2, fo = (len(p.el, p.wl) + len(p.er, p.wr)) / 2;
+  const A = idealArms(G.fn, p.sl, p.sr, up, fo), lw = clamp(len(p.sl, p.sr) * .1, 6, 18);
+  ctx.save();
+  ctx.setLineDash([lw * 1.2, lw * 1.1]); ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(95,211,148,.95)'; ctx.lineWidth = lw;
+  ctx.beginPath(); ctx.moveTo(A.wl.x, A.wl.y); ctx.lineTo(A.el.x, A.el.y); ctx.lineTo(A.sl.x, A.sl.y);
+  ctx.moveTo(A.sr.x, A.sr.y); ctx.lineTo(A.er.x, A.er.y); ctx.lineTo(A.wr.x, A.wr.y); ctx.stroke();
+  ctx.restore();
+}
+function draw(){
+  ctx.clearRect(0, 0, W, H);
+  const easy = G.level === 'easy';
+  if (G.input === 'cam'){
+    if (G.state === 'play' || G.state === 'intro') for (const p of people) drawPerson(p, easy && G.state === 'play', easy && G.state === 'play');
+    if (G.state === 'reveal') for (const p of G.snap){ drawGhost(p); drawPerson(p, true, true); }
+  }
+  if (G.flash > 0){
+    const a = clamp(G.flash / .4, 0, 1), fs = Math.min(W, H) * .2;
+    ctx.globalAlpha = a;
+    ctx.font = `800 ${fs}px 'Bricolage Grotesque',system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = fs * .08; ctx.strokeStyle = C.ink; ctx.strokeText('BEKU!', W * (G.input === 'cam' ? .35 : .5), H * .5);
+    ctx.fillStyle = C.yellow; ctx.fillText('BEKU!', W * (G.input === 'cam' ? .35 : .5), H * .5);
+    ctx.globalAlpha = 1; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+  }
+}
+
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (G.input === 'cam') detect(now);
+  update(dt); draw();
+  requestAnimationFrame(frame);
+}
+
+/* ---------- tombol & keyboard ---------- */
+$('#btnCam').addEventListener('click', async () => {
+  readSettings();
+  const b1 = $('#btnCam'), b2 = $('#btnNoCam');
+  b1.disabled = b2.disabled = true;
+  try {
+    await startCamera();
+    G.input = 'cam'; newGame();
+  } catch (e) {
+    const st = $('#status'); st.className = 'status err';
+    const msg = e && e.name === 'NotAllowedError' ? 'Izin kamera ditolak. Izinkan kamera di pengaturan browser, lalu coba lagi.'
+      : e && e.name === 'NotFoundError' ? 'Kamera tidak ditemukan. Sambungkan webcam lalu coba lagi.'
+      : 'Kamera belum bisa dipakai: ' + (e && e.message ? e.message : e) + ' Buka halaman lewat https atau localhost, dan pastikan ada internet.';
+    st.textContent = msg + ' Sementara itu, pakai mode tanpa kamera.';
+  } finally { b1.disabled = b2.disabled = false; }
+});
+$('#btnNoCam').addEventListener('click', () => { readSettings(); G.input = 'none'; newGame(); });
+$('#btnNext').addEventListener('click', next);
+$('#btnRetry').addEventListener('click', retry);
+$('#btnFreeze').addEventListener('click', freeze);
+$('#btnPause').addEventListener('click', togglePause);
+$('#btnQuit').addEventListener('click', finish);
+$('#btnAgain').addEventListener('click', newGame);
+$('#btnMenu').addEventListener('click', toMenu);
+$('#intro').addEventListener('click', () => { if (G.state === 'intro') startPlay(); });
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input,select,button') && e.key !== 'Escape') return;
+  if (e.code === 'Space'){ if (G.state === 'play'){ e.preventDefault(); togglePause(); } }
+  else if (e.key === 'Enter'){
+    if (G.state === 'intro'){ e.preventDefault(); startPlay(); }
+    else if (G.state === 'play'){ e.preventDefault(); freeze(); }
+    else if (G.state === 'reveal'){ e.preventDefault(); next(); }
+  }
+  else if (e.key === 'r' || e.key === 'R') retry();
+  else if (e.key === 'Escape' && G.state !== 'menu') toMenu();
+});
+addEventListener('resize', resize);
+document.fonts?.ready.then(redrawPanels);
+resize();
+setLayer('menu');
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
